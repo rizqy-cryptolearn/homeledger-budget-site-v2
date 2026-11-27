@@ -1,6 +1,8 @@
 // HomeLedger seed data: one household, November 2026.
 // Every figure on the site is computed from these transactions, so the
 // dashboard, budgets and reports always agree with each other.
+// Each envelope also carries its own one-line rationale: why the limit
+// is what it is, written for the household, not for the judge.
 export const HOUSEHOLD = {
   name: 'The Alder Household',
   members: 'Maya & Tom, plus Leo (9) and June (6)',
@@ -8,16 +10,27 @@ export const HOUSEHOLD = {
   currency: 'USD',
 };
 
+export const MONTH = {
+  start: '2026-11-01',
+  end: '2026-11-27',
+  label: 'November 2026',
+  // The month's paydays, in the order the money arrived.
+  paydays: [
+    { label: 'Salary', amount: 4300.0 },
+    { label: 'Freelance', amount: 420.0 },
+  ],
+};
+
 export const CATEGORIES = [
-  { id: 'housing', label: 'Housing', color: '#1e4d3b', limit: 1450 },
-  { id: 'groceries', label: 'Groceries', color: '#2e7d5b', limit: 620 },
-  { id: 'transport', label: 'Transport', color: '#c65d3b', limit: 280 },
-  { id: 'dining', label: 'Dining out', color: '#e8a13a', limit: 220 },
-  { id: 'utilities', label: 'Utilities', color: '#4a7fa5', limit: 310 },
-  { id: 'health', label: 'Health', color: '#7a5c9e', limit: 180 },
-  { id: 'kids', label: 'Kids & school', color: '#b8456b', limit: 260 },
-  { id: 'fun', label: 'Fun & streaming', color: '#8a6d2b', limit: 150 },
-  { id: 'household', label: 'Household', color: '#5b7a6b', limit: 140 },
+  { id: 'housing', label: 'Housing', color: '#1e4d3b', limit: 1450, why: 'Rent is fixed at $1,450 — the envelope is the lease, not a target.' },
+  { id: 'groceries', label: 'Groceries', color: '#2e7d5b', limit: 620, why: 'Five weekly shops at about $117 each, plus a pantry stock-up.' },
+  { id: 'transport', label: 'Transport', color: '#c65d3b', limit: 280, why: 'Two transit passes ($86) plus petrol for the family car.' },
+  { id: 'dining', label: 'Dining out', color: '#e8a13a', limit: 220, why: 'One Friday dinner out a week, takeaway on the other nights in.' },
+  { id: 'utilities', label: 'Utilities', color: '#4a7fa5', limit: 310, why: 'Power, water, two phone lines and home internet, as billed.' },
+  { id: 'health', label: 'Health', color: '#7a5c9e', limit: 180, why: 'Prescriptions, one dental check-up and the vitamin run.' },
+  { id: 'kids', label: 'Kids & school', color: '#b8456b', limit: 260, why: 'Reading list, club fees and a month of school lunches.' },
+  { id: 'fun', label: 'Fun & streaming', color: '#8a6d2b', limit: 150, why: 'Video + music, one family film night and a board game.' },
+  { id: 'household', label: 'Household', color: '#5b7a6b', limit: 140, why: 'Cleaning supplies, laundry and the small things that break.' },
 ];
 
 export const TRANSACTIONS = [

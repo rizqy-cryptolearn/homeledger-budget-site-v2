@@ -1,5 +1,9 @@
 // HomeLedger router and controls. Hash routes, one render per route, and
 // every form and button on the page wired up after it renders.
+// Two things a plain hash router usually forgets: the browser tab's title
+// follows the page (so "Budgets | HomeLedger", not "HomeLedger" everywhere),
+// and keyboard focus moves to the new page's heading, so a screen reader
+// announces the page you just opened instead of staying on the old one.
 import { CATEGORIES } from './data.js';
 import { addTransaction, deleteTransaction, resetAll, setBudget, contributeGoal, state, toggleBill } from './store.js';
 import { dashboard, transactionsView, budgetsView, billsView, goalsView, plannerView, reportsView, missing } from './views.js';
@@ -7,23 +11,25 @@ import { money } from './format.js';
 
 const app = document.getElementById('app');
 const ROUTES = {
-  '#/': dashboard,
-  '#/transactions': transactionsView,
-  '#/budgets': budgetsView,
-  '#/bills': billsView,
-  '#/goals': goalsView,
-  '#/planner': plannerView,
-  '#/reports': reportsView,
+  '#/': { view: dashboard, title: 'November at a glance' },
+  '#/transactions': { view: transactionsView, title: 'Transactions' },
+  '#/budgets': { view: budgetsView, title: 'Budgets' },
+  '#/bills': { view: billsView, title: 'Bills' },
+  '#/goals': { view: goalsView, title: 'Savings goals' },
+  '#/planner': { view: plannerView, title: 'The 50 / 30 / 20 planner' },
+  '#/reports': { view: reportsView, title: 'Reports' },
 };
 
 function render() {
   window.__shotReady = false;
   const hash = location.hash || '#/';
-  const view = ROUTES[hash] || missing;
-  document.title = `${document.title.split(' | ')[0]} | HomeLedger`;
-  app.innerHTML = view();
+  const route = ROUTES[hash] || { view: missing, title: 'Not found' };
+  document.title = `${route.title} | HomeLedger`;
+  app.innerHTML = route.view();
   wire();
   window.scrollTo(0, 0);
+  const heading = app.querySelector('h1');
+  if (heading) heading.focus({ preventScroll: true });
   window.__shotReady = true;
 }
 

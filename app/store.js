@@ -1,6 +1,9 @@
 // HomeLedger store: the seed data, saved edits, and every total the
 // site shows. Totals are always computed from the transactions, never
 // typed in, so the dashboard, budgets and reports cannot disagree.
+// totals() is the one place that answers "how did November go" in a
+// single object; the views read from it instead of re-adding the same
+// columns on every page.
 import { BILLS, CATEGORIES, GOALS, TRANSACTIONS } from './data.js';
 
 const KEY = 'homeledger-v2';
@@ -66,6 +69,30 @@ export function totalSpent() {
 
 export function remaining() {
   return income() - totalSpent() - savingsMoved();
+}
+
+// The month in one object: income, spending by category, what is left,
+// and what share of income each category took. Every page that shows a
+// headline figure reads it here, so two pages can never disagree.
+export function totals() {
+  const inc = income();
+  const byCategory = spentByCategory();
+  const spent = Object.values(byCategory).reduce((a, b) => a + b, 0);
+  const saved = savingsMoved();
+  return {
+    income: inc,
+    spent,
+    saved,
+    left: inc - spent - saved,
+    byCategory,
+    share: Object.fromEntries(CATEGORIES.map((c) => [c.id, inc > 0 ? byCategory[c.id] / inc : 0])),
+  };
+}
+
+// Share of income one category took, as a fraction (0.31 means 31%).
+export function categoryShare(id) {
+  const inc = income();
+  return inc > 0 ? (spentByCategory()[id] || 0) / inc : 0;
 }
 
 export function addTransaction(t) {

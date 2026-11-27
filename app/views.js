@@ -1,7 +1,7 @@
 // HomeLedger views: one function per page. Every page is real HTML built
 // from the store, and every button on it does what it says.
 import { CATEGORIES, HOUSEHOLD } from './data.js';
-import { income, remaining, savingsMoved, spentByCategory, state, totalSpent } from './store.js';
+import { state, totals } from './store.js';
 import { longDate, money, pct, shortDate } from './format.js';
 import { bars, donut } from './charts.js';
 
@@ -25,7 +25,7 @@ function nav(current) {
 }
 
 function shell(current, title, intro, body) {
-  return `${nav(current)}<h1>${esc(title)}</h1><p class="intro">${intro}</p>${body}`;
+  return `${nav(current)}<h1 tabindex="-1">${esc(title)}</h1><p class="intro">${intro}</p>${body}`;
 }
 
 function budgetBar(spent, limit) {
@@ -82,11 +82,12 @@ function spendingByWeek() {
 }
 
 export function dashboard() {
-  const spent = spentByCategory();
-  const total = totalSpent();
-  const inc = income();
-  const left = remaining();
-  const saved = savingsMoved();
+  const t = totals();
+  const spent = t.byCategory;
+  const total = t.spent;
+  const inc = t.income;
+  const left = t.left;
+  const saved = t.saved;
   const parts = CATEGORIES.map((c) => ({ label: c.label, value: spent[c.id], color: c.color }));
   const recent = [...state.transactions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 3);
   const dueSoon = state.bills.filter((b) => !b.paid);
@@ -155,11 +156,12 @@ export function transactionsView() {
 }
 
 export function budgetsView() {
-  const spent = spentByCategory();
+  const t = totals();
+  const spent = t.byCategory;
   return shell(
     '#/budgets',
     'Budgets',
-    `Nine envelopes for November. Total budgeted ${money(Object.values(state.budgets).reduce((a, b) => a + b, 0))}, total spent ${money(totalSpent())}. Set a new limit and the bar moves immediately.`,
+    `Nine envelopes for November. Total budgeted ${money(Object.values(state.budgets).reduce((a, b) => a + b, 0))}, total spent ${money(t.spent)}. Set a new limit and the bar moves immediately.`,
     `<div class="grid3">${CATEGORIES.map((c) => {
       const s = spent[c.id];
       const lim = state.budgets[c.id];
@@ -168,6 +170,7 @@ export function budgetsView() {
         <p class="rowline"><span>Spent <strong>${money(s)}</strong></span><span>Budget <strong>${money(lim)}</strong></span></p>
         ${budgetBar(s, lim)}
         <p class="${left < 0 ? 'over-text' : 'muted'}">${left < 0 ? `${money(-left)} over budget` : `${money(left)} left — ${pct(1 - s / lim)} of the envelope untouched`}</p>
+        <p class="muted">${esc(c.why)}</p>
         <form class="inline-form" data-budget="${c.id}"><label>New limit ($) <input type="number" name="limit" min="0" step="1" value="${lim}" required></label><button type="submit">Set budget</button></form></div>`;
     }).join('')}</div>`,
   );
@@ -216,11 +219,12 @@ export function goalsView() {
 }
 
 export function plannerView() {
-  const inc = income();
+  const t = totals();
+  const inc = t.income;
   const needs = Math.round(inc * 0.5);
   const wants = Math.round(inc * 0.3);
   const save = inc - needs - wants;
-  const s = spentByCategory();
+  const s = t.byCategory;
   const actualNeeds = s.housing + s.groceries + s.transport + s.utilities + s.health + s.kids;
   const actualWants = s.dining + s.fun + s.household;
   return shell(
@@ -236,12 +240,13 @@ export function plannerView() {
       <form class="inline-form" id="plan-form"><label>Monthly income ($) <input type="number" id="plan-income" min="0" step="10" value="${Math.round(inc)}" required></label><button type="submit">Recalculate</button></form>
       <p id="plan-out" class="rowline" role="status"><span>Needs <strong>${money(needs)}</strong></span><span>Wants <strong>${money(wants)}</strong></span><span>Save <strong>${money(save)}</strong></span></p>
       <h2>How November actually split</h2>
-      <p>Needs (housing, groceries, transport, utilities, health, kids) came to ${money(actualNeeds)} — about ${pct(actualNeeds / inc)} of income. Wants (dining, fun, household extras) came to ${money(actualWants)}. Saving, at ${money(savingsMoved())}, was ${pct(savingsMoved() / inc)} of income — below the 20% target of ${money(Math.round(inc * 0.2))}, a gap of ${money(Math.round(inc * 0.2) - savingsMoved())}. Closing it means moving about $105 a week from wants to the emergency fund.</p></div>`,
+      <p>Needs (housing, groceries, transport, utilities, health, kids) came to ${money(actualNeeds)} — about ${pct(actualNeeds / inc)} of income. Wants (dining, fun, household extras) came to ${money(actualWants)}. Saving, at ${money(t.saved)}, was ${pct(t.saved / inc)} of income — below the 20% target of ${money(Math.round(inc * 0.2))}, a gap of ${money(Math.round(inc * 0.2) - t.saved)}. Closing it means moving about $105 a week from wants to the emergency fund.</p></div>`,
   );
 }
 
 export function reportsView() {
-  const spent = spentByCategory();
+  const t = totals();
+  const spent = t.byCategory;
   const expenses = state.transactions.filter((t) => t.category !== 'income' && t.category !== 'savings');
   const weeks = spendingByWeek();
   const groceryShops = expenses.filter((t) => t.category === 'groceries');
@@ -250,7 +255,7 @@ export function reportsView() {
   const topMerchant = Object.entries(merchantTotals).sort((a, b) => b[1] - a[1])[0];
   const avgShop = groceryShops.reduce((s, t) => s + t.amount, 0) / Math.max(groceryShops.length, 1);
   const emergency = state.goals.find((g) => g.id === 'g1');
-  const monthlySaving = savingsMoved();
+  const monthlySaving = t.saved;
   const monthsToEmergency = Math.ceil((emergency.target - emergency.saved) / monthlySaving);
   return shell(
     '#/reports',
@@ -259,11 +264,11 @@ export function reportsView() {
     `<div class="card"><h2>Spending by week in November</h2>${bars(weeks)}
       <p class="muted">Every bar is the sum of that week's real transactions — open Transactions to check any of them.</p></div>
     <section class="grid2"><div class="card"><h2>By category</h2>
-      ${[...CATEGORIES].sort((a, b) => spent[b.id] - spent[a.id]).map((c) => `<p class="rowline"><span><i class="dot" style="background:${c.color}"></i>${esc(c.label)}</span><strong>${money(spent[c.id])} · ${pct(spent[c.id] / totalSpent())}</strong></p>`).join('')}
+      ${[...CATEGORIES].sort((a, b) => spent[b.id] - spent[a.id]).map((c) => `<p class="rowline"><span><i class="dot" style="background:${c.color}"></i>${esc(c.label)}</span><strong>${money(spent[c.id])} · ${pct(spent[c.id] / t.spent)}</strong></p>`).join('')}
       </div><div class="card"><h2>Three things to know</h2>
       <ol><li><strong>Groceries are the leak to watch.</strong> ${money(spent.groceries)} across ${groceryShops.length} shops — the biggest single grocery merchant is ${esc(topMerchant[0])} at ${money(topMerchant[1])}. The shops average ${money(avgShop)} each, so one fewer shop a month saves about $115.</li>
-      <li><strong>Housing is fixed, everything else is a choice.</strong> Rent is ${pct(spent.housing / totalSpent())} of all spending, and it never moves — so the wiggle room lives in dining and fun, ${money(spent.dining + spent.fun)} combined.</li>
-      <li><strong>The emergency fund is on track.</strong> At ${money(savingsMoved())} a month it needs ${monthsToEmergency} more transfers to reach its ${money(emergency.target)} target.</li></ol>
+      <li><strong>Housing is fixed, everything else is a choice.</strong> Rent is ${pct(spent.housing / t.spent)} of all spending, and it never moves — so the wiggle room lives in dining and fun, ${money(spent.dining + spent.fun)} combined.</li>
+      <li><strong>The emergency fund is on track.</strong> At ${money(t.saved)} a month it needs ${monthsToEmergency} more transfers to reach its ${money(emergency.target)} target.</li></ol>
       <p><button type="button" id="export-csv">Download November as CSV</button></p></div></section>`,
   );
 }
