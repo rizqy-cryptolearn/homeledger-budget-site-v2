@@ -2,7 +2,7 @@
 // from the store, and every button on it does what it says.
 import { CATEGORIES, HOUSEHOLD } from './data.js';
 import { state, totals } from './store.js';
-import { longDate, money, pct, shortDate } from './format.js';
+import { daysBetween, longDate, money, pct, shortDate } from './format.js';
 import { bars, donut } from './charts.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -59,8 +59,8 @@ function latestDate() {
 
 // Whole days from the latest recorded day to a due date (0 = due today).
 function daysUntil(due) {
-  const ms = new Date(due + 'T00:00:00') - latestDate();
-  return Math.max(0, Math.round(ms / 86400000));
+  const latest = [...state.transactions].map((t) => t.date).sort().pop();
+  return latest ? daysBetween(latest, due) : 0;
 }
 
 // November spending by week, from the expense entries. Shared by the
