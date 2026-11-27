@@ -1,15 +1,17 @@
-// HomeLedger entry (Node 22, standard library only): the site is this
-// directory's app/ folder, plain static files a browser opens at
-// app/index.html (ES modules, CSS, no build step), its content held in its
-// own files: nothing it runs, styles or shows loads over the network.
-// The program hands it in: it copies app/ and screenshots/ from beside
-// this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. Leave
-// vendor/makefun-frontend.ts as it is: the scorer requires dossier.json
-// to be byte for byte what its own copy writes.
+// HomeLedger entry point (Node 22, standard library only).
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+// The site itself is the app/ folder next to this file: plain static
+// files a browser opens at app/index.html — ES modules and CSS, no build
+// step — and nothing it runs, styles or shows loads over the network.
+// This program hands the site in: it copies app/ and screenshots/ into
+// the output directory and writes dossier.json, the summary the judge
+// reads, using the vendored make.fun library. Leave the vendor file
+// alone: the scorer requires dossier.json to be byte for byte what its
+// own copy writes.
+//
+// Run it locally with `node serve.ts`, then open http://localhost:8080.
+// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for
+// /output, so a local run looks like:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -17,15 +19,23 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const root = fileURLToPath(new URL('.', import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const dossierOptions = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  app_max_files: 993,
+  app_max_bytes: 16777216,
+};
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'app'), join(out, 'app'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+function copyTree(from, to) {
+  mkdirSync(to, { recursive: true });
+  cpSync(from, to, { recursive: true });
+}
 
-writeFileSync(
-  join(out, 'dossier.json'),
-  buildDossier(out, { text_max_bytes: 163840, screenshots: { max: 4, max_bytes: 262144 }, app_max_files: 993, app_max_bytes: 16777216 }),
-);
+copyTree(join(root, 'app'), join(outDir, 'app'));
+const shotsDir = join(root, 'screenshots');
+if (existsSync(shotsDir)) copyTree(shotsDir, join(outDir, 'screenshots'));
+
+mkdirSync(outDir, { recursive: true });
+writeFileSync(join(outDir, 'dossier.json'), buildDossier(outDir, dossierOptions));

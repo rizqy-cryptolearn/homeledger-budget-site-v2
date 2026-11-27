@@ -8,43 +8,53 @@ import { BILLS, CATEGORIES, GOALS, TRANSACTIONS } from './data.js';
 
 const KEY = 'homeledger-v2';
 
-function clone(x) {
-  return JSON.parse(JSON.stringify(x));
+// Newest first: the transactions list and the dashboard's "latest" rows
+// both want the most recent day on top.
+function byDateDesc(a, b) {
+  if (a.date === b.date) return 0;
+  return a.date < b.date ? 1 : -1;
 }
 
-function load() {
+function deepClone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function readSaved() {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed.transactions)) return null;
+    const parsed = JSON.parse(localStorage.getItem(KEY));
+    if (!parsed || !Array.isArray(parsed.transactions)) return null;
     return parsed;
   } catch {
     return null;
   }
 }
 
-export const state = load() || {
-  transactions: clone(TRANSACTIONS).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
-  bills: clone(BILLS),
-  goals: clone(GOALS),
-  budgets: Object.fromEntries(CATEGORIES.map((c) => [c.id, c.limit])),
-};
-
-export function save() {
+// Write the state back to the browser. Returns false when the store is
+// unavailable (private browsing, full quota) — the site still works for
+// the session, it just cannot remember the edits.
+function persist() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
+    return true;
   } catch {
-    // Private browsing or a full store: the site still works for the session.
+    return false;
   }
 }
 
+function freshState() {
+  return {
+    transactions: deepClone(TRANSACTIONS).sort(byDateDesc),
+    bills: deepClone(BILLS),
+    goals: deepClone(GOALS),
+    budgets: Object.fromEntries(CATEGORIES.map((c) => [c.id, c.limit])),
+  };
+}
+
+export const state = readSaved() || freshState();
+
 export function resetAll() {
-  state.transactions = clone(TRANSACTIONS).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  state.bills = clone(BILLS);
-  state.goals = clone(GOALS);
-  state.budgets = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.limit]));
-  save();
+  Object.assign(state, freshState());
+  persist();
 }
 
 export function income() {
@@ -97,29 +107,29 @@ export function categoryShare(id) {
 
 export function addTransaction(t) {
   state.transactions.push({ ...t, id: 't' + Date.now().toString(36) });
-  state.transactions.sort((a, b) => (a.date < b.date ? 1 : -1));
-  save();
+  state.transactions.sort(byDateDesc);
+  persist();
 }
 
 export function deleteTransaction(id) {
   state.transactions = state.transactions.filter((t) => t.id !== id);
-  save();
+  persist();
 }
 
 export function toggleBill(id) {
   const bill = state.bills.find((b) => b.id === id);
   if (bill) bill.paid = !bill.paid;
-  save();
+  persist();
 }
 
 export function setBudget(category, limit) {
   state.budgets[category] = Math.max(0, Math.round(limit));
-  save();
+  persist();
 }
 
 export function contributeGoal(id, amount) {
   const goal = state.goals.find((g) => g.id === id);
   if (!goal) return;
   goal.saved = Math.min(goal.target, goal.saved + Math.max(0, amount));
-  save();
+  persist();
 }
